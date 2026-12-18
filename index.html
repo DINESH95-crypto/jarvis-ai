@@ -194,7 +194,15 @@ recognition.onend = function() {
     }
 };
 
-  recognition.start();
+  const ready = new SpeechSynthesisUtterance("I am listening.");
+ready.lang = "en-IN";
+
+ready.onend = function() {
+    recognition.start();
+};
+
+window.speechSynthesis.cancel();
+window.speechSynthesis.speak(ready);
 }
 
 
