@@ -151,12 +151,24 @@ function startJarvis() {
   };
 
   recognition.onend = function() {
-    if (pendingReply) {
-      const reply = pendingReply;
-      pendingReply = "";
-      speak(reply);
+
+    document.getElementById("status").innerText =
+        "MICROPHONE STOPPED";
+
+    if (pendingReply !== "") {
+
+        const reply = pendingReply;
+        pendingReply = "";
+
+        setTimeout(function() {
+            speak(reply);
+        }, 500);
+
+    } else {
+        document.getElementById("status").innerText =
+            "NO REPLY FOUND";
     }
-  };
+};
 
   recognition.start();
 }
