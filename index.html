@@ -7,9 +7,7 @@
 <title>JARVIS AI Assistant</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -49,9 +47,7 @@ h1 {
     animation: glow 2s infinite alternate;
 }
 
-.circle span {
-    font-size: 65px;
-}
+.circle span { font-size: 65px; }
 
 @keyframes glow {
     from { box-shadow: 0 0 10px #00d9ff; }
@@ -98,7 +94,6 @@ button:active {
 </head>
 
 <body>
-
 <div class="container">
 
     <h1>J.A.R.V.I.S</h1>
@@ -130,22 +125,22 @@ button:active {
 </div>
 
 <script>
-
 const statusText = document.getElementById("status");
-
-let recognition;
-let pendingReply = "";
-let isListening = false;
-let isSpeaking = false;
 
 const synth = window.speechSynthesis;
 
-// Voice output
+let recognition = null;
+let pendingReply = "";
+let isListening = false;
+let stopped = false;
+
+// VOICE OUTPUT
 function speak(message) {
 
-    if (!message) return;
-
-    synth.cancel();
+    if (!message || !synth) {
+        statusText.innerText = "VOICE SYSTEM NOT AVAILABLE";
+        return;
+    }
 
     const speech = new SpeechSynthesisUtterance(message);
 
@@ -155,29 +150,39 @@ function speak(message) {
     speech.volume = 1;
 
     speech.onstart = function() {
-        isSpeaking = true;
         statusText.innerText = "JARVIS IS SPEAKING...";
     };
 
     speech.onend = function() {
-        isSpeaking = false;
         statusText.innerText = "SYSTEM ONLINE";
     };
 
     speech.onerror = function(event) {
-        isSpeaking = false;
+        if (event.error === "canceled" ||
+            event.error === "interrupted") {
+            return;
+        }
+
         statusText.innerText = "VOICE ERROR: " + event.error;
     };
 
+    synth.resume();
     synth.speak(speech);
 }
 
-// Test voice
+// TEST VOICE
 function testVoice() {
-    speak("Hello! I am Jarvis. My voice system is working perfectly.");
+    stopped = false;
+
+    if (!synth) {
+        statusText.innerText = "BROWSER VOICE NOT SUPPORTED";
+        return;
+    }
+
+    speak("Hello! I am Jarvis. My voice system is working.");
 }
 
-// Prepare microphone
+// SPEECH RECOGNITION
 const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
@@ -198,17 +203,9 @@ if (SpeechRecognition) {
 
     recognition.onresult = function(event) {
 
-        let command = "";
-
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-            if (event.results[i].isFinal) {
-                command += event.results[i][0].transcript;
-            }
-        }
+        let command = event.results[0][0].transcript;
 
         command = command.toLowerCase().trim();
-
-        if (command === "") return;
 
         statusText.innerText = "YOU SAID: " + command;
 
@@ -256,26 +253,30 @@ if (SpeechRecognition) {
 
         isListening = false;
 
+        if (stopped) return;
+
         if (pendingReply !== "") {
 
             const reply = pendingReply;
             pendingReply = "";
 
             setTimeout(function() {
-                speak(reply);
-            }, 300);
+                if (!stopped) {
+                    speak(reply);
+                }
+            }, 500);
 
-        } else if (!isSpeaking) {
+        } else {
             statusText.innerText = "SYSTEM ONLINE";
         }
     };
 
 } else {
     statusText.innerText =
-        "Speech Recognition not supported. Please use Chrome.";
+        "SPEECH RECOGNITION NOT SUPPORTED. USE CHROME.";
 }
 
-// Start assistant
+// START JARVIS
 function startJarvis() {
 
     if (!recognition) {
@@ -283,36 +284,35 @@ function startJarvis() {
         return;
     }
 
-    if (isListening) {
-        return;
-    }
+    if (isListening) return;
 
+    stopped = false;
     pendingReply = "";
-
-    synth.cancel();
 
     try {
         recognition.start();
     } catch (error) {
-        statusText.innerText = "PLEASE TRY AGAIN";
+        statusText.innerText = "START ERROR: " + error.message;
     }
 }
 
-// Stop assistant
+// STOP JARVIS
 function stopJarvis() {
 
+    stopped = true;
     pendingReply = "";
 
     if (recognition && isListening) {
         recognition.stop();
     }
 
-    synth.cancel();
+    if (synth) {
+        synth.cancel();
+    }
 
-    isSpeaking = false;
+    isListening = false;
     statusText.innerText = "SYSTEM STOPPED";
 }
-
 </script>
 
 </body>
