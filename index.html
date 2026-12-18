@@ -147,7 +147,13 @@ function startJarvis() {
 
   recognition.start();
 }
-
+recognition.onend = function() {
+    if (pendingReply) {
+        const reply = pendingReply;
+        pendingReply = "";
+        speak(reply);
+    }
+};
 
 
 </script>
