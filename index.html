@@ -55,7 +55,18 @@ button {
 <button onclick="startJarvis()">
 TALK TO JARVIS
 </button>
-<button onclick="speak('Hello! I am Jarvis. Voice is working.')">
+<button onclick="
+document.getElementById('status').innerText='BUTTON WORKING';
+let u = new SpeechSynthesisUtterance('Hello! I am Jarvis.');
+u.lang = 'en-US';
+u.onstart = function() {
+ document.getElementById('status').innerText='VOICE STARTED';
+};
+u.onerror = function(e) {
+ document.getElementById('status').innerText='ERROR: ' + e.error;
+};
+window.speechSynthesis.speak(u);
+">
 TEST VOICE
 </button>
 <script>
