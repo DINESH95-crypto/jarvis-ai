@@ -52,6 +52,13 @@
     cursor: pointer;
   }
   button:active { transform: scale(0.96); }
+  #testBtn {
+    background: transparent;
+    color: #00d9ff;
+    border: 1px solid #00d9ff;
+    font-size: 14px;
+    padding: 10px 24px;
+  }
   #status {
     margin: 25px auto;
     max-width: 420px;
@@ -60,10 +67,11 @@
   }
   #hint {
     font-size: 13px;
-    opacity: 0.6;
+    opacity: 0.65;
     max-width: 420px;
     margin: 30px auto 0;
-    line-height: 1.6;
+    line-height: 1.8;
+    text-align: left;
   }
 </style>
 </head>
@@ -78,14 +86,83 @@
 
 <button id="talkBtn">TALK TO JARVIS</button>
 <br><br>
-<button id="testBtn" style="background:transparent;color:#00d9ff;border:1px solid #00d9ff;font-size:14px;padding:10px 24px;">TEST VOICE</button>
+<button id="testBtn">TEST VOICE</button>
 
-<p id="hint">
-  Try saying: "hello", "your name", "what is the time", "today's date", "how are you"
-</p>
+<div id="hint">
+  <b>Commands you can say:</b><br>
+  • "open YouTube" / "open Facebook" / "open WhatsApp" / "open Instagram" and more<br>
+  • "play [song name]" (opens YouTube search)<br>
+  • "search for [anything]"<br>
+  • "navigate to [place]"<br>
+  • "call [name or number]"<br>
+  • "message [name]" (opens WhatsApp chat)<br>
+  • "set timer for 5 minutes"<br>
+  • "what is the time" / "today's date"<br>
+  • "tell me a joke" / "hello" / "your name"
+</div>
 
 <script>
 const LANG = "en-IN";
+
+/* ================================================
+   EDIT THIS: add your own contacts here.
+   Use lowercase names and the full number with country code.
+   ================================================ */
+const CONTACTS = {
+  "mom":     "9994381140",   // example: "+919876543210"
+  "dad":     "8300501140",
+  "gokul": "9629591140",
+  "sister":  ""
+};
+
+/* Other ways of saying the same name (the mic sometimes hears these) */
+const ALIASES = {
+  "mum": "mom", "mummy": "mom", "mother": "mom", "amma": "mom", "mam": "mom", "mama": "mom",
+  "daddy": "dad", "father": "dad", "papa": "dad", "appa": "dad", "that": "dad",
+  "bro": "brother", "anna": "brother", "thambi": "brother",
+  "sis": "sister", "akka": "sister", "thangai": "sister"
+};
+
+/* Websites and apps for "open ___". Key = name without spaces, lowercase. */
+const SITES = {
+  "whatsapp":  { say: "WhatsApp",  url: "https://wa.me/" },
+  "facebook":  { say: "Facebook",  url: "https://www.facebook.com" },
+  "instagram": { say: "Instagram", url: "https://www.instagram.com" },
+  "youtube":   { say: "YouTube",   url: "https://www.youtube.com" },
+  "google":    { say: "Google",    url: "https://www.google.com" },
+  "gmail":     { say: "Gmail",     url: "https://mail.google.com" },
+  "maps":      { say: "Maps",      url: "https://www.google.com/maps" },
+  "twitter":   { say: "X",         url: "https://x.com" },
+  "x":         { say: "X",         url: "https://x.com" },
+  "telegram":  { say: "Telegram",  url: "https://web.telegram.org" },
+  "snapchat":  { say: "Snapchat",  url: "https://www.snapchat.com" },
+  "linkedin":  { say: "LinkedIn",  url: "https://www.linkedin.com" },
+  "amazon":    { say: "Amazon",    url: "https://www.amazon.in" },
+  "flipkart":  { say: "Flipkart",  url: "https://www.flipkart.com" },
+  "netflix":   { say: "Netflix",   url: "https://www.netflix.com" },
+  "spotify":   { say: "Spotify",   url: "https://open.spotify.com" },
+  "hotstar":   { say: "Hotstar",   url: "https://www.hotstar.com" },
+  "wikipedia": { say: "Wikipedia", url: "https://www.wikipedia.org" },
+  "chatgpt":   { say: "ChatGPT",   url: "https://chatgpt.com" },
+  "claude":    { say: "Claude",    url: "https://claude.ai" },
+  "github":    { say: "GitHub",    url: "https://github.com" }
+};
+
+function findContact(name) {
+  let key = name.toLowerCase().trim().replace(/^my /, "");
+  if (ALIASES[key]) key = ALIASES[key];
+  if (Object.prototype.hasOwnProperty.call(CONTACTS, key)) {
+    return { key: key, number: CONTACTS[key].trim() };
+  }
+  return null;
+}
+
+const JOKES = [
+  "Why do programmers prefer dark mode? Because light attracts bugs.",
+  "I told my computer I needed a break. Now it won't stop sending me vacation ads.",
+  "Why was the computer cold? It left its Windows open.",
+  "There are only 10 kinds of people in the world. Those who understand binary, and those who don't."
+];
 
 const statusEl = document.getElementById("status");
 const circleEl = document.getElementById("circle");
@@ -93,28 +170,9 @@ const talkBtn  = document.getElementById("talkBtn");
 
 let recognition = null;
 let listening = false;
-let pendingReply = "";
-let voices = [];
+let pendingReply = null;
 
-/* ---------- Voices ---------- */
-function loadVoices() {
-  voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-}
-if (window.speechSynthesis) {
-  loadVoices();
-  speechSynthesis.onvoiceschanged = loadVoices;
-}
-
-function pickVoice() {
-  const norm = v => v.lang.replace("_", "-").toLowerCase();
-  return (
-    voices.find(v => norm(v) === "en-in") ||
-    voices.find(v => norm(v).startsWith("en")) ||
-    null
-  );
-}
-
-/* Some browsers block speech until the user taps once. Called on the button tap. */
+/* ---------- Unlock speech on first tap ---------- */
 function unlockSpeech() {
   if (!window.speechSynthesis) return;
   try {
@@ -124,10 +182,19 @@ function unlockSpeech() {
   } catch (e) {}
 }
 
-/* ---------- Speak ---------- */
-function speak(text) {
+/* ---------- Speak (then run onDone) ---------- */
+function speak(text, onDone) {
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    circleEl.className = "circle";
+    if (onDone) onDone();
+  };
+
   if (!window.speechSynthesis) {
     statusEl.innerText = "JARVIS: " + text;
+    done();
     return;
   }
 
@@ -144,12 +211,10 @@ function speak(text) {
       circleEl.className = "circle speaking";
       statusEl.innerText = "JARVIS: " + text;
     };
-    u.onend = () => {
-      circleEl.className = "circle";
-    };
+    u.onend = done;
     u.onerror = (e) => {
-      circleEl.className = "circle";
       statusEl.innerText = "JARVIS: " + text + "\n(Voice error: " + (e.error || "unknown") + ")";
+      done();
     };
 
     speechSynthesis.resume();
@@ -157,33 +222,141 @@ function speak(text) {
   }, 500);
 }
 
-/* ---------- Replies ---------- */
-function has(cmd, words) {
-  return words.some(w => cmd.includes(w));
+/* ---------- Helpers ---------- */
+function reply(text, action) {
+  return { text: text, action: action || null };
 }
 
+function openUrl(url) {
+  return { url: url };
+}
+
+function digitsOnly(s) {
+  return s.replace(/\D/g, "");
+}
+
+function toMs(n, unit) {
+  if (unit.startsWith("hour"))   return n * 3600000;
+  if (unit.startsWith("minute")) return n * 60000;
+  return n * 1000;
+}
+
+/* ================================================
+   COMMANDS: add new ones inside this function.
+   `cmd` is what you said, in lowercase.
+   Return reply("what Jarvis says", action)
+   action can be: openUrl("https://...")  or  { fn: function() {...} }
+   ================================================ */
 function getReply(cmd) {
-  if (has(cmd, ["hello", "hey jarvis", "good morning", "good evening"])) {
-    return "Hello sir. How can I help you?";
+  let m;
+
+  // Timer: "set timer for 5 minutes"
+  m = cmd.match(/timer (?:for )?(\d+) (seconds?|minutes?|hours?)/);
+  if (m) {
+    const n = parseInt(m[1], 10);
+    const unit = m[2];
+    return reply("Timer set for " + n + " " + unit + ".", {
+      fn: function () {
+        setTimeout(function () {
+          speak("Sir, your " + n + " " + unit + " timer is up.");
+        }, toMs(n, unit));
+      }
+    });
   }
-  if (has(cmd, ["your name", "who are you"])) {
-    return "I am Jarvis, your personal assistant.";
+
+  // Call: "call mom" / "call 9876543210"
+  m = cmd.match(/^call (.+)$/);
+  if (m) {
+    const name = m[1].trim();
+    const c = findContact(name);
+    if (c) {
+      if (!c.number) return reply("The number for " + c.key + " is not added yet.");
+      return reply("Calling " + c.key + ".", openUrl("tel:" + c.number));
+    }
+    const num = digitsOnly(name);
+    if (num.length >= 7) {
+      return reply("Calling " + num.split("").join(" ") + ".", openUrl("tel:" + num));
+    }
+    return reply("I don't have " + name + " in my contacts.");
   }
-  if (has(cmd, ["time"])) {
-    return "The time is " + new Date().toLocaleTimeString("en-IN");
+
+  // WhatsApp message: "message mom"
+  m = cmd.match(/^(?:message|whatsapp|text) (.+)$/);
+  if (m && !cmd.startsWith("open")) {
+    const name = m[1].trim();
+    const c = findContact(name);
+    if (c) {
+      if (!c.number) return reply("The number for " + c.key + " is not added yet.");
+      return reply("Opening WhatsApp chat with " + c.key + ".",
+        openUrl("https://wa.me/" + digitsOnly(c.number)));
+    }
+    return reply("I don't have " + name + " in my contacts.");
   }
-  if (has(cmd, ["date", "today"])) {
+
+  // Navigate: "navigate to chennai airport"
+  m = cmd.match(/^(?:navigate to|directions to|take me to|go to) (.+)$/);
+  if (m) {
+    return reply("Starting navigation to " + m[1] + ".",
+      openUrl("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(m[1])));
+  }
+
+  // Play: "play believer"
+  m = cmd.match(/^play (.+?)(?: on youtube)?$/);
+  if (m) {
+    return reply("Playing " + m[1] + " on YouTube.",
+      openUrl("https://www.youtube.com/results?search_query=" + encodeURIComponent(m[1])));
+  }
+
+  // Search: "search for best phones"
+  m = cmd.match(/^(?:search|google)(?: for)? (.+)$/);
+  if (m) {
+    return reply("Searching for " + m[1] + ".",
+      openUrl("https://www.google.com/search?q=" + encodeURIComponent(m[1])));
+  }
+
+  // Open apps / sites: "open facebook", "open you tube"
+  m = cmd.match(/^(?:open|launch|start) (.+)$/);
+  if (m) {
+    const key = m[1].toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (SITES[key]) {
+      return reply("Opening " + SITES[key].say + ".", openUrl(SITES[key].url));
+    }
+    return reply("I don't know how to open " + m[1] + " yet.");
+  }
+
+  // Chat
+  if (cmd.includes("joke")) {
+    return reply(JOKES[Math.floor(Math.random() * JOKES.length)]);
+  }
+  if (cmd.includes("hello") || cmd.includes("hey jarvis") || cmd.includes("good morning") || cmd.includes("good evening")) {
+    return reply("Hello sir. How can I help you?");
+  }
+  if (cmd.includes("your name") || cmd.includes("who are you")) {
+    return reply("I am Jarvis, your personal assistant.");
+  }
+  if (cmd.includes("time")) {
+    return reply("The time is " + new Date().toLocaleTimeString("en-IN"));
+  }
+  if (cmd.includes("date") || cmd.includes("today")) {
     const d = new Date().toLocaleDateString("en-IN",
       { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-    return "Today is " + d;
+    return reply("Today is " + d);
   }
-  if (has(cmd, ["how are you"])) {
-    return "I am functioning perfectly, sir.";
+  if (cmd.includes("how are you")) {
+    return reply("I am functioning perfectly, sir.");
   }
-  if (has(cmd, ["thank"])) {
-    return "Always at your service, sir.";
+  if (cmd.includes("thank")) {
+    return reply("Always at your service, sir.");
   }
-  return "I heard you say " + cmd;
+
+  return reply("I heard you say " + cmd + ". I don't have a command for that yet.");
+}
+
+/* ---------- Run an action after speaking ---------- */
+function runAction(action) {
+  if (!action) return;
+  if (action.fn) action.fn();
+  if (action.url) window.location.href = action.url;
 }
 
 /* ---------- Errors ---------- */
@@ -222,7 +395,7 @@ function startJarvis() {
     return;
   }
 
-  pendingReply = "";
+  pendingReply = null;
 
   recognition = new SR();
   recognition.lang = LANG;
@@ -251,9 +424,9 @@ function startJarvis() {
     listening = false;
     circleEl.className = "circle";
     if (pendingReply) {
-      const reply = pendingReply;
-      pendingReply = "";
-      speak(reply);
+      const r = pendingReply;
+      pendingReply = null;
+      speak(r.text, () => runAction(r.action));
     }
   };
 
