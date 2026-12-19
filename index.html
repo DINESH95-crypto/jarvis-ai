@@ -77,6 +77,8 @@
 <p id="status">SYSTEM ONLINE</p>
 
 <button id="talkBtn">TALK TO JARVIS</button>
+<br><br>
+<button id="testBtn" style="background:transparent;color:#00d9ff;border:1px solid #00d9ff;font-size:14px;padding:10px 24px;">TEST VOICE</button>
 
 <p id="hint">
   Try saying: "hello", "your name", "what is the time", "today's date", "how are you"
@@ -133,9 +135,7 @@ function speak(text) {
 
   setTimeout(() => {
     const u = new SpeechSynthesisUtterance(text);
-    const voice = pickVoice();
     u.lang = LANG;
-    if (voice) u.voice = voice;
     u.rate = 0.95;
     u.pitch = 1;
     u.volume = 1;
@@ -147,13 +147,14 @@ function speak(text) {
     u.onend = () => {
       circleEl.className = "circle";
     };
-    u.onerror = () => {
+    u.onerror = (e) => {
       circleEl.className = "circle";
-      statusEl.innerText = "JARVIS: " + text + "\n(Could not play the voice.)";
+      statusEl.innerText = "JARVIS: " + text + "\n(Voice error: " + (e.error || "unknown") + ")";
     };
 
+    speechSynthesis.resume();
     speechSynthesis.speak(u);
-  }, 150);
+  }, 500);
 }
 
 /* ---------- Replies ---------- */
@@ -264,8 +265,16 @@ function startJarvis() {
 }
 
 talkBtn.addEventListener("click", startJarvis);
+
+document.getElementById("testBtn").addEventListener("click", () => {
+  if (!window.speechSynthesis) {
+    statusEl.innerText = "This browser has no speech output. Please use Chrome.";
+    return;
+  }
+  statusEl.innerText = "Testing voice...";
+  speak("Hello sir. Voice test successful.");
+});
 </script>
 
 </body>
 </html>
-
